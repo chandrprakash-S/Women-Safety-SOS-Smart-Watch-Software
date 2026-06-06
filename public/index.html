@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Women Safety SOS - Smart Watch</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        :root {
+            --primary: #ff2d55; --secondary: #5856d6; --success: #34c759;
+            --danger: #ff3b30; --warning: #ffcc00; --bg: #0a0a0f;
+            --panel: #12121a; --card: #1c1c2e;
+        }
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg); color: white; min-height: 100vh;
+        }
+        .control-bar {
+            background: var(--panel); padding: 1rem 2rem;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            display: flex; justify-content: space-between; align-items: center;
+            position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+        }
+        .logo {
+            font-size: 1.5rem; font-weight: bold;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .controls { display: flex; gap: 1rem; align-items: center; }
+        button {
+            padding: 0.75rem 1.5rem; border: none; border-radius: 10px;
+            font-weight: 600; cursor: pointer; transition: all 0.3s;
+        }
+        .btn-start {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); color: white;
+        }
+        .btn-stop {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); color: white;
+        }
+        button:disabled { opacity: 0.5; cursor: not-allowed; }
+        select {
+            padding: 0.75rem; border-radius: 10px;
+            border: 1px solid rgba(255,255,255,0.2);
+            background: var(--card); color: white; min-width: 250px;
+        }
+        .main-container {
+            display: grid; grid-template-columns: 1fr 400px 1fr;
+            gap: 2rem; max-width: 1600px; margin: 0 auto;
+            padding: 100px 2rem 2rem;
+        }
+        .panel {
+            background: var(--panel); border-radius: 20px;
+            padding: 1.5rem; border: 1px solid rgba(255,255,255,0.05);
+        }
+        .panel h2 { font-size: 1.1rem; margin-bottom: 1rem; color: #8e8e93; }
+        .stats-grid {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 1rem; margin-bottom: 1.5rem;
+        }
+        .stat-card {
+            background: var(--card); padding: 1rem; border-radius: 15px;
+            display: flex; align-items: center; gap: 0.75rem;
+        }
+        .stat-icon {
+            width: 40px; height: 40px; border-radius: 10px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex; align-items: center; justify-content: center;
+            font-size: 1.2rem;
+        }
+        .stat-info { display: flex; flex-direction: column; }
+        .stat-label { font-size: 0.75rem; color: #8e8e93; }
+        .stat-value { font-size: 1.3rem; font-weight: bold; }
+        .chart-container {
+            background: var(--card); border-radius: 15px;
+            padding: 1rem; margin-bottom: 1.5rem; height: 200px;
+        }
+        canvas { width: 100% !important; height: 100% !important; }
+        
+        .watch-container { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+        .watch-frame { position: relative; filter: drop-shadow(0 20px 60px rgba(0,0,0,0.8)); }
+        .strap { width: 140px; height: 100px; background: linear-gradient(180deg, #2c2c2e 0%, #1c1c1e 100%); margin: 0 auto; }
+        .strap-top { border-radius: 20px 20px 0 0; }
+        .strap-bottom { border-radius: 0 0 20px 20px; }
+        .watch-body {
+            width: 220px; height: 260px;
+            background: linear-gradient(145deg, #3a3a3c 0%, #1c1c1e 100%);
+            border-radius: 40px; padding: 12px; position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+        .metal-guard {
+            position: absolute; top: -5px; left: -5px; right: -5px; bottom: -5px;
+            border: 3px solid #8e8e93; border-radius: 45px; pointer-events: none;
+        }
+        .guard-screw { position: absolute; width: 8px; height: 8px; background: radial-gradient(circle, #c7c7cc 0%, #8e8e93 100%); border-radius: 50%; }
+        .screw-tl { top: 10px; left: 10px; }
+        .screw-tr { top: 10px; right: 10px; }
+        .screw-bl { bottom: 10px; left: 10px; }
+        .screw-br { bottom: 10px; right: 10px; }
+        .watch-screen {
+            width: 100%; height: 100%; background: #000;
+            border-radius: 32px; overflow: hidden;
+            display: flex; flex-direction: column;
+        }
+        .status-bar {
+            display: flex; justify-content: space-between;
+            padding: 8px 12px; font-size: 0.7rem; color: #8e8e93;
+        }
+        .display-content {
+            flex: 1; display: flex; flex-direction: column;
+            padding: 10px; position: relative;
+        }
+        .mode-normal {
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            height: 100%; text-align: center;
+        }
+        .heart-icon {
+            font-size: 2rem; color: var(--primary);
+            margin-bottom: 0.5rem; animation: heartbeat 1.5s infinite;
+        }
+        @keyframes heartbeat { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+        .heart-rate-display { display: flex; align-items: baseline; gap: 0.25rem; }
+        .hr-value {
+            font-size: 3.5rem; font-weight: 900;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+        }
+        .hr-unit { font-size: 0.9rem; color: #8e8e93; }
+        .hr-status {
+            margin-top: 0.5rem; padding: 4px 12px;
+            background: rgba(52, 199, 89, 0.2); color: var(--success);
+            border-radius: 20px; font-size: 0.75rem; font-weight: 600;
+            text-transform: uppercase;
+        }
+        .hr-status.panic {
+            background: rgba(255, 45, 85, 0.2); color: var(--primary);
+            animation: pulse 1s infinite;
+        }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+        .mini-chart { margin-top: 1rem; width: 100%; height: 60px; }
+        
+        .mode-panic {
+            display: none; flex-direction: column;
+            align-items: center; justify-content: flex-start;
+            height: 100%; text-align: center;
+            padding-top: 5px;
+            animation: panicPulse 0.5s infinite;
+        }
+        @keyframes panicPulse {
+            0%, 100% { background: rgba(255, 45, 85, 0.1); }
+            50% { background: rgba(255, 45, 85, 0.3); }
+        }
+        .mode-panic.active { display: flex; }
+        .panic-header { color: var(--danger); font-size: 0.75rem; font-weight: 700; margin-bottom: 0.2rem; }
+        .panic-hr { font-size: 2rem; font-weight: 900; color: var(--danger); margin-bottom: 0.3rem; }
+        .countdown-container { position: relative; width: 70px; height: 70px; margin: 0.3rem 0; }
+        .countdown-ring svg { transform: rotate(-90deg); width: 70px; height: 70px; }
+        .countdown-ring circle { fill: none; stroke-width: 6; }
+        .countdown-ring .bg { stroke: rgba(255, 255, 255, 0.1); }
+        .countdown-ring .progress {
+            stroke: var(--danger); stroke-linecap: round;
+            stroke-dasharray: 283; stroke-dashoffset: 0;
+            transition: stroke-dashoffset 1s linear;
+        }
+        .countdown-text {
+            position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 1.3rem; font-weight: 900; color: var(--danger);
+        }
+        
+        /* STOP BUTTON ON WATCH */
+        .watch-stop-btn {
+            background: linear-gradient(135deg, #34c759 0%, #30d158 100%);
+            border: 2px solid #fff;
+            border-radius: 20px;
+            padding: 10px 20px;
+            color: white;
+            font-weight: 700;
+            font-size: 0.8rem;
+            cursor: pointer;
+            margin-top: 0.5rem;
+            box-shadow: 0 4px 15px rgba(52, 199, 89, 0.5);
+            animation: btnPulse 1s infinite;
+            display: none;
+        }
+        .watch-stop-btn.show { display: block; }
+        .watch-stop-btn:active { transform: scale(0.95); }
+        @keyframes btnPulse {
+            0%, 100% { box-shadow: 0 4px 15px rgba(52, 199, 89, 0.5); }
+            50% { box-shadow: 0 4px 25px rgba(52, 199, 89, 0.8); }
+        }
+        
+        .mode-emergency {
+            display: none; flex-direction: column;
+            align-items: center; justify-content: center;
+            height: 100%; text-align: center;
+        }
+        .mode-emergency.active { display: flex; }
+        .emergency-flash { font-size: 3rem; color: var(--danger); animation: ambulance 1s infinite; }
+        @keyframes ambulance { 0%, 100% { color: var(--danger); } 50% { color: #ff6b6b; } }
+        
+        .watch-actions { padding: 10px; display: flex; justify-content: center; }
+        .action-btn {
+            background: rgba(255, 45, 85, 0.2); border: 1px solid var(--primary);
+            border-radius: 15px; padding: 8px 16px; color: var(--primary);
+            font-size: 0.7rem; cursor: pointer; font-weight: 600;
+        }
+        
+        .event-log {
+            background: var(--card); border-radius: 15px;
+            padding: 1rem; height: 300px; overflow-y: auto;
+            font-family: monospace; font-size: 0.75rem;
+        }
+        .event-item {
+            padding: 0.5rem; margin-bottom: 0.5rem;
+            border-radius: 8px; border-left: 3px solid;
+        }
+        .event-item.system { border-left-color: var(--secondary); background: rgba(88, 86, 214, 0.1); }
+        .event-item.panic { border-left-color: var(--danger); background: rgba(255, 59, 48, 0.1); }
+        .event-item.success { border-left-color: var(--success); background: rgba(52, 199, 89, 0.1); }
+        .event-item.warning { border-left-color: var(--warning); background: rgba(255, 204, 0, 0.1); }
+        
+        .ai-log {
+            background: var(--card); border-radius: 15px;
+            padding: 1rem; height: 200px; overflow-y: auto;
+            font-family: monospace; font-size: 0.8rem;
+        }
+        .log-entry {
+            padding: 0.5rem; margin-bottom: 0.5rem;
+            border-radius: 8px; border-left: 3px solid;
+        }
+        .log-entry.info { border-left-color: var(--secondary); background: rgba(88, 86, 214, 0.1); }
+        .log-entry.warning { border-left-color: var(--warning); background: rgba(255, 204, 0, 0.1); }
+        .log-entry.danger { border-left-color: var(--danger); background: rgba(255, 59, 48, 0.1); }
+        .log-entry.success { border-left-color: var(--success); background: rgba(52, 199, 89, 0.1); }
+        
+        .telegram-status {
+            background: var(--card); border-radius: 15px;
+            padding: 1rem; margin-top: 1rem;
+        }
+        .status-indicator { display: flex; align-items: center; gap: 0.5rem; }
+        .status-indicator .dot {
+            width: 10px; height: 10px; background: var(--success);
+            border-radius: 50%; animation: blink 2s infinite;
+        }
+        @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .message-preview {
+            background: rgba(0,0,0,0.3); border-radius: 10px;
+            padding: 0.75rem; font-size: 0.75rem; color: #8e8e93;
+            margin-top: 0.5rem; border: 1px dashed rgba(255,255,255,0.1);
+        }
+        
+        .user-info {
+            background: rgba(255,255,255,0.05);
+            border-radius: 8px;
+            padding: 8px;
+            margin-top: 8px;
+            font-size: 0.7rem;
+            color: #8e8e93;
+            text-align: center;
+        }
+        
+        @media (max-width: 1200px) {
+            .main-container { grid-template-columns: 1fr; grid-template-rows: auto auto auto; }
+            .watch-container { order: -1; }
+        }
+    </style>
+</head>
+<body>
+    <div class="control-bar">
+        <div class="logo">🛡️ Women Safety SOS</div>
+        <div class="controls">
+            <button class="btn-start" id="startBtn" onclick="startSimulation()">▶ Start Simulation</button>
+            <button class="btn-stop" id="stopBtn" onclick="stopSimulation()" disabled>⏹ Stop Simulation</button>
+            <select id="userSelect">
+                <option value="">Select User...</option>
+                <option value="USER_001">User 1: Sarah Chen (Always Normal)</option>
+                <option value="USER_002">User 2: Maria Garcia (Panic + Recovery)</option>
+                <option value="USER_003">User 3: Emma Wilson (Cyclic Stress)</option>
+                <option value="USER_004">User 4: Priya Sharma (Cyclic Stress)</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="main-container">
+        <div class="panel">
+            <h2>📊 AI Analytics</h2>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">❤️</div>
+                    <div class="stat-info">
+                        <span class="stat-label">Baseline HR</span>
+                        <span class="stat-value" id="baselineHR">--</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">⚠️</div>
+                    <div class="stat-info">
+                        <span class="stat-label">Panic Events</span>
+                        <span class="stat-value" id="panicCount">0</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🧠</div>
+                    <div class="stat-info">
+                        <span class="stat-label">AI Confidence</span>
+                        <span class="stat-value" id="aiConfidence">--</span>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🛡️</div>
+                    <div class="stat-info">
+                        <span class="stat-label">Pattern</span>
+                        <span class="stat-value" id="riskLevel">--</span>
+                    </div>
+                </div>
+            </div>
+            <div class="chart-container">
+                <canvas id="mainChart"></canvas>
+            </div>
+            <div class="ai-log" id="aiLog">
+                <div class="log-entry info">Select a user to see simulation pattern...</div>
+            </div>
+        </div>
+
+        <div class="watch-container">
+            <div class="watch-frame">
+                <div class="strap strap-top"></div>
+                <div class="watch-body">
+                    <div class="metal-guard">
+                        <div class="guard-screw screw-tl"></div>
+                        <div class="guard-screw screw-tr"></div>
+                        <div class="guard-screw screw-bl"></div>
+                        <div class="guard-screw screw-br"></div>
+                    </div>
+                    <div class="watch-screen">
+                        <div class="status-bar">
+                            <span id="watchTime">12:00</span>
+                            <span>📶 🔋</span>
+                        </div>
+                        <div class="display-content">
+                            <!-- Normal Mode -->
+                            <div class="mode-normal" id="normalMode">
+                                <div class="heart-icon">❤️</div>
+                                <div class="heart-rate-display">
+                                    <span class="hr-value" id="currentHR">--</span>
+                                    <span class="hr-unit">BPM</span>
+                                </div>
+                                <div class="hr-status" id="hrStatus">Normal</div>
+                                <div class="mini-chart">
+                                    <canvas id="miniChart" width="180" height="60"></canvas>
+                                </div>
+                                <div class="user-info" id="displayUserId">Select User</div>
+                            </div>
+                            
+                            <!-- Panic Mode with STOP BUTTON ON SCREEN -->
+                            <div class="mode-panic" id="panicMode">
+                                <div class="panic-header">🚨 PANIC DETECTED</div>
+                                <div class="panic-hr"><span id="panicHR">140</span> <small>BPM</small></div>
+                                
+                                <div class="countdown-container">
+                                    <div class="countdown-ring">
+                                        <svg viewBox="0 0 100 100">
+                                            <circle class="bg" cx="50" cy="50" r="45"></circle>
+                                            <circle class="progress" id="countdownCircle" cx="50" cy="50" r="45"></circle>
+                                        </svg>
+                                        <div class="countdown-text"><span id="countdown">10</span></div>
+                                    </div>
+                                </div>
+                                
+                                <div style="font-size: 0.65rem; color: #8e8e93; margin-bottom: 0.3rem;">
+                                    Telegram SOS in <span id="countdownText">10</span>s
+                                </div>
+                                
+                                <!-- STOP BUTTON ON WATCH SCREEN -->
+                                <button class="watch-stop-btn" id="watchStopBtn" onclick="stopPanicFromWatch()">
+                                    ✋ STOP SOS
+                                </button>
+                            </div>
+                            
+                            <!-- Emergency Mode -->
+                            <div class="mode-emergency" id="emergencyMode">
+                                <div class="emergency-flash">🚑</div>
+                                <div style="margin-top: 0.5rem;">
+                                    <span style="font-size: 1.2rem; font-weight: 900; color: var(--danger);">SOS SENT</span>
+                                    <small style="display: block; color: #8e8e93;">Alert sent via Telegram</small>
+                                </div>
+                                <div id="sendingStatus" style="margin-top: 0.5rem; font-size: 0.7rem; color: #8e8e93;">
+                                    <p>Notifying contacts...</p>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="watch-actions">
+                            <button class="action-btn" id="manualSosBtn" onclick="triggerManualPanic()">🚨 SOS</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="strap strap-bottom"></div>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h2>📝 System Events</h2>
+            <div class="event-log" id="eventLog">
+                <div class="event-item system">[SYSTEM] Application initialized</div>
+            </div>
+            <div class="telegram-status">
+                <h3 style="font-size: 0.9rem; color: #8e8e93; margin-bottom: 0.5rem;">📱 Telegram Status</h3>
+                <div class="status-indicator" id="telegramStatus">
+                    <span class="dot" style="background: #ffcc00;"></span>
+                    <span>Standby - Start server</span>
+                </div>
+                <div class="message-preview" id="messagePreview">
+                    Waiting for server connection...
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const CONFIG = { 
+            COUNTDOWN: 10, 
+            PANIC_THRESHOLD: 120, 
+            SEVERE_THRESHOLD: 140,
+            API_BASE: 'http://localhost:3000/api'
+        };
+        
+        let state = {
+            isRunning: false, 
+            currentUser: null, 
+            userType: null,
+            baselineHR: 75, 
+            currentHR: 75, 
+            panicMode: false,
+            countdown: CONFIG.COUNTDOWN, 
+            panicCount: 0, 
+            hrHistory: [],
+            simulationInterval: null, 
+            countdownInterval: null,
+            mainChart: null, 
+            miniChart: null,
+            serverConnected: false,
+            simulationPhase: 0,
+            isRecovering: false
+        };
+
+        const usersDB = {
+            'USER_001': { 
+                userId: 'USER_001', 
+                name: 'Sarah Chen', 
+                baseline: 75, 
+                type: 'normal',
+                description: 'Always Normal'
+            },
+            'USER_002': { 
+                userId: 'USER_002', 
+                name: 'Maria Garcia', 
+                baseline: 72, 
+                type: 'escalating',
+                description: 'HR +8 until panic, then -10 recovery'
+            },
+            'USER_003': { 
+                userId: 'USER_003', 
+                name: 'Emma Wilson', 
+                baseline: 70, 
+                type: 'cyclic',
+                description: 'Panic→Stress→Normal cycle'
+            },
+            'USER_004': { 
+                userId: 'USER_004', 
+                name: 'Priya Sharma', 
+                baseline: 75, 
+                type: 'cyclic',
+                description: 'Panic→Stress→Normal cycle'
+            }
+        };
+
+        window.onload = function() {
+            initCharts();
+            updateClock();
+            setInterval(updateClock, 1000);
+            checkServerStatus();
+            setInterval(checkServerStatus, 5000);
+            logEvent('System ready', 'system');
+        };
+
+        async function checkServerStatus() {
+            try {
+                const response = await fetch(`${CONFIG.API_BASE.replace('/api', '')}/api/status`);
+                if (response.ok) {
+                    state.serverConnected = true;
+                    updateTelegramStatus('Connected to Server', false);
+                    document.getElementById('messagePreview').innerHTML = 
+                        '<span style="color: #34c759;">✓ Server connected</span>';
+                }
+            } catch (e) {
+                state.serverConnected = false;
+                updateTelegramStatus('Server Offline', true);
+            }
+        }
+
+        function updateClock() {
+            document.getElementById('watchTime').textContent = 
+                new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: false });
+        }
+
+        function initCharts() {
+            state.mainChart = document.getElementById('mainChart').getContext('2d');
+            state.miniChart = document.getElementById('miniChart').getContext('2d');
+            drawChart(state.mainChart, 400, 200, []);
+            drawChart(state.miniChart, 180, 60, []);
+        }
+
+        function drawChart(ctx, w, h, data) {
+            ctx.clearRect(0, 0, w, h);
+            if (data.length < 2) return;
+            ctx.strokeStyle = '#ff2d55';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            const step = w / (data.length - 1);
+            data.forEach((val, i) => {
+                const x = i * step;
+                const y = h - ((val - 50) / 100) * h;
+                if (i === 0) ctx.moveTo(x, y);
+                else ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+        }
+
+        async function sendFamilyAlert(hr, level) {
+            if (!state.serverConnected) return false;
+            
+            const location = { lat: 40.7128, lng: -74.0060 };
+            const timestamp = new Date().toLocaleString();
+            
+            try {
+                addAILog('Sending Telegram...', 'warning');
+                const response = await fetch(`${CONFIG.API_BASE}/send-family-sms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: state.currentUser,
+                        heartRate: hr,
+                        location: location,
+                        timestamp: timestamp
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) {
+                    addAILog('✅ Telegram sent!', 'success');
+                    return true;
+                }
+                throw new Error(data.error);
+            } catch (error) {
+                addAILog('❌ Failed: ' + error.message, 'danger');
+                return false;
+            }
+        }
+
+        async function sendPoliceAlert(hr, level) {
+            if (!state.serverConnected) return;
+            
+            const location = { lat: 40.7128, lng: -74.0060 };
+            const timestamp = new Date().toLocaleString();
+            
+            try {
+                addAILog('Sending Police alert...', 'danger');
+                const response = await fetch(`${CONFIG.API_BASE}/send-police-sms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: state.currentUser,
+                        heartRate: hr,
+                        location: location,
+                        timestamp: timestamp
+                    })
+                });
+                
+                const data = await response.json();
+                if (data.success) addAILog('✅ Police notified', 'success');
+            } catch (error) {
+                addAILog('❌ Police failed: ' + error.message, 'danger');
+            }
+        }
+
+        async function sendCancelAlert() {
+            if (!state.serverConnected) return;
+            
+            try {
+                await fetch(`${CONFIG.API_BASE}/send-cancel-sms`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        userId: state.currentUser,
+                        timestamp: new Date().toLocaleString()
+                    })
+                });
+                addAILog('✅ Cancellation sent', 'success');
+            } catch (error) {
+                addAILog('Cancel failed: ' + error.message, 'warning');
+            }
+        }
+
+        function startSimulation() {
+            const userId = document.getElementById('userSelect').value;
+            if (!userId) { alert('Please select a user!'); return; }
+            
+            state.currentUser = userId;
+            state.userType = usersDB[userId].type;
+            state.baselineHR = usersDB[userId].baseline;
+            state.currentHR = usersDB[userId].baseline;
+            state.panicCount = 0;
+            state.simulationPhase = 0;
+            state.isRecovering = false;
+            state.panicMode = false;
+            
+            document.getElementById('displayUserId').innerHTML = 
+                `<b>${usersDB[userId].name}</b><br>${usersDB[userId].description}`;
+            document.getElementById('baselineHR').textContent = state.baselineHR + ' BPM';
+            document.getElementById('panicCount').textContent = '0';
+            document.getElementById('riskLevel').textContent = usersDB[userId].type;
+            document.getElementById('riskLevel').style.color = 
+                usersDB[userId].type === 'normal' ? '#34c759' : 
+                usersDB[userId].type === 'escalating' ? '#ffcc00' : '#ff2d55';
+            
+            state.isRunning = true;
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('stopBtn').disabled = false;
+            document.getElementById('userSelect').disabled = true;
+            
+            logEvent(`Started: ${usersDB[userId].name}`, 'success');
+            addAILog(`Pattern: ${usersDB[userId].description}`, 'info');
+            
+            state.hrHistory = [];
+            for (let i = 0; i < 10; i++) state.hrHistory.push(state.baselineHR);
+            drawChart(state.mainChart, 400, 200, state.hrHistory);
+            drawChart(state.miniChart, 180, 60, state.hrHistory);
+            updateHeartRateDisplay(state.currentHR, 'normal', 50);
+            
+            state.simulationInterval = setInterval(() => simulateByUserType(userId), 1000);
+        }
+
+        function simulateByUserType(userId) {
+            if (state.panicMode) return;
+            
+            const user = usersDB[userId];
+            let newHR = state.currentHR;
+            
+            switch(user.type) {
+                case 'normal':
+                    newHR = user.baseline + Math.floor(Math.random() * 7) - 3;
+                    break;
+                    
+                case 'escalating':
+                    if (state.isRecovering) {
+                        newHR = state.currentHR - 10;
+                        if (newHR <= user.baseline) {
+                            newHR = user.baseline;
+                            state.isRecovering = false;
+                            addAILog('Recovery complete!', 'success');
+                        }
+                    } else {
+                        newHR = state.currentHR + 8;
+                    }
+                    break;
+                    
+                case 'cyclic':
+                    state.simulationPhase++;
+                    const phase = state.simulationPhase % 9;
+                    
+                    if (phase <= 2) {
+                        newHR = user.baseline + 50 + Math.floor(Math.random() * 20);
+                        if (phase === 0) addAILog('Cyclic: PANIC!', 'danger');
+                    } else if (phase <= 5) {
+                        newHR = user.baseline + 25 + Math.floor(Math.random() * 15);
+                        if (phase === 3) addAILog('Cyclic: Stress', 'warning');
+                    } else {
+                        newHR = user.baseline + Math.floor(Math.random() * 10) - 5;
+                        if (phase === 6) addAILog('Cyclic: Normal', 'info');
+                    }
+                    break;
+            }
+            
+            newHR = Math.max(60, Math.min(180, newHR));
+            
+            const deviation = newHR - user.baseline;
+            const percentInc = (deviation / user.baseline) * 100;
+            let level = 'normal';
+            
+            if (newHR >= CONFIG.SEVERE_THRESHOLD || percentInc >= 60) level = 'severe';
+            else if (newHR >= CONFIG.PANIC_THRESHOLD || percentInc >= 40) level = 'panic';
+            else if (percentInc >= 20) level = 'elevated';
+            
+            updateHeartRate(newHR, level);
+        }
+
+        function updateHeartRate(hr, level) {
+            state.currentHR = hr;
+            updateHeartRateDisplay(hr, level, level === 'normal' ? 50 : level === 'elevated' ? 65 : level === 'panic' ? 80 : 95);
+            
+            state.hrHistory.push(hr);
+            if (state.hrHistory.length > 20) state.hrHistory.shift();
+            drawChart(state.mainChart, 400, 200, state.hrHistory);
+            drawChart(state.miniChart, 180, 60, state.hrHistory);
+            
+            if ((level === 'panic' || level === 'severe') && !state.panicMode) {
+                triggerPanic(hr, level);
+            }
+        }
+
+        function updateHeartRateDisplay(hr, level, confidence) {
+            document.getElementById('currentHR').textContent = hr;
+            const statusEl = document.getElementById('hrStatus');
+            statusEl.textContent = level === 'normal' ? 'Normal' : level.toUpperCase();
+            statusEl.className = 'hr-status' + (level !== 'normal' ? ' panic' : '');
+            document.getElementById('aiConfidence').textContent = confidence + '%';
+        }
+
+        function stopSimulation() {
+            state.isRunning = false;
+            clearInterval(state.simulationInterval);
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+            document.getElementById('userSelect').disabled = false;
+            logEvent('Simulation stopped', 'system');
+        }
+
+        function triggerPanic(hr, level) {
+            state.panicMode = true;
+            state.panicCount++;
+            document.getElementById('panicCount').textContent = state.panicCount;
+            
+            // SHOW STOP BUTTON ON WATCH
+            document.getElementById('watchStopBtn').classList.add('show');
+            document.getElementById('manualSosBtn').style.display = 'none';
+            
+            document.getElementById('normalMode').style.display = 'none';
+            document.getElementById('panicMode').classList.add('active');
+            document.getElementById('panicHR').textContent = hr;
+            
+            logEvent(`🚨 PANIC! HR: ${hr}`, 'panic');
+            addAILog('Panic! Press STOP to cancel', 'danger');
+            
+            state.countdown = CONFIG.COUNTDOWN;
+            updateCountdown();
+            
+            state.countdownInterval = setInterval(() => {
+                state.countdown--;
+                updateCountdown();
+                
+                if (state.countdown <= 0) {
+                    clearInterval(state.countdownInterval);
+                    // HIDE BUTTON WHEN COUNTDOWN ENDS
+                    document.getElementById('watchStopBtn').classList.remove('show');
+                    completePanic(hr, level);
+                }
+            }, 1000);
+        }
+
+        function triggerManualPanic() {
+            if (!state.currentUser) { alert('Select a user first!'); return; }
+            if (state.panicMode) return;
+            triggerPanic(145, 'severe');
+        }
+
+        function stopPanicFromWatch() {
+            clearInterval(state.countdownInterval);
+            state.panicMode = false;
+            
+            // HIDE STOP BUTTON
+            document.getElementById('watchStopBtn').classList.remove('show');
+            document.getElementById('manualSosBtn').style.display = 'block';
+            
+            document.getElementById('panicMode').classList.remove('active');
+            document.getElementById('normalMode').style.display = 'flex';
+            
+            if (state.userType === 'escalating') {
+                state.isRecovering = true;
+                addAILog('SOS Stopped! Recovery started (-10 BPM)', 'success');
+            } else {
+                addAILog('SOS Stopped by user', 'success');
+            }
+            
+            logEvent('✅ SOS cancelled from watch', 'success');
+            sendCancelAlert();
+        }
+
+        function updateCountdown() {
+            document.getElementById('countdown').textContent = state.countdown;
+            document.getElementById('countdownText').textContent = state.countdown;
+            const circle = document.getElementById('countdownCircle');
+            const circumference = 2 * Math.PI * 45;
+            const offset = circumference - (state.countdown / CONFIG.COUNTDOWN) * circumference;
+            circle.style.strokeDashoffset = offset;
+        }
+
+        async function completePanic(hr, level) {
+            document.getElementById('panicMode').classList.remove('active');
+            document.getElementById('emergencyMode').classList.add('active');
+            
+            const statusDiv = document.getElementById('sendingStatus');
+            statusDiv.innerHTML = '<p>📱 Sending Telegram...</p>';
+            
+            const familySent = await sendFamilyAlert(hr, level);
+            
+            if (familySent) {
+                statusDiv.innerHTML += '<p>✅ Family Notified</p>';
+                
+                setTimeout(async () => {
+                    if (state.userType !== 'escalating' || !state.isRecovering) {
+                        statusDiv.innerHTML += '<p>👮 Notifying Police...</p>';
+                        await sendPoliceAlert(hr, level);
+                        statusDiv.innerHTML += '<p>✅ Police Notified</p>';
+                    }
+                    
+                    statusDiv.innerHTML += '<p style="color: #34c759; margin-top: 10px;">🚑 All alerts sent!</p>';
+                    
+                    if (state.userType === 'escalating') {
+                        state.isRecovering = true;
+                        addAILog('Auto-recovery started', 'warning');
+                    }
+                    
+                    setTimeout(() => {
+                        state.panicMode = false;
+                        document.getElementById('manualSosBtn').style.display = 'block';
+                        document.getElementById('emergencyMode').classList.remove('active');
+                        document.getElementById('normalMode').style.display = 'flex';
+                        statusDiv.innerHTML = '<p>Notifying contacts...</p>';
+                    }, 3000);
+                    
+                }, 2000);
+            }
+            
+            logEvent('🚨 Telegram alerts sent', 'panic');
+        }
+
+        function updateTelegramStatus(text, isWarning) {
+            const dot = isWarning ? '#ffcc00' : '#34c759';
+            document.getElementById('telegramStatus').innerHTML = 
+                `<span class="dot" style="background: ${dot};"></span><span>${text}</span>`;
+        }
+
+        function logEvent(message, type) {
+            const log = document.getElementById('eventLog');
+            const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+            const div = document.createElement('div');
+            div.className = 'event-item ' + type;
+            div.textContent = '[' + time + '] ' + message;
+            log.insertBefore(div, log.firstChild);
+        }
+
+        function addAILog(message, type) {
+            const log = document.getElementById('aiLog');
+            const time = new Date().toLocaleTimeString();
+            const p = document.createElement('p');
+            p.className = 'log-entry ' + type;
+            p.textContent = '[' + time + '] ' + message;
+            log.insertBefore(p, log.firstChild);
+        }
+    </script>
+</body>
+</html>
